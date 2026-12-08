@@ -195,6 +195,76 @@ RekapPorsi rekapPorsi(List<Pesanan> daftar, DateTime tanggal) {
   return RekapPorsi(porsiPerMenu: porsiPerMenu, total: total);
 }
 
+class RingkasanDashboard {
+  /// Selalu berisi kelima status, yang tidak ada pesanannya bernilai 0.
+  final Map<StatusPesanan, int> jumlahPerStatus;
+  final int totalPesanan;
+  final int totalPorsi;
+
+  /// Total biaya pesanan berstatus Selesai.
+  final int pendapatanSelesai;
+
+  /// Total biaya pesanan yang belum Selesai.
+  final int perkiraanBerjalan;
+  final List<Pesanan> pesananTerdekat;
+
+  const RingkasanDashboard({
+    required this.jumlahPerStatus,
+    required this.totalPesanan,
+    required this.totalPorsi,
+    required this.pendapatanSelesai,
+    required this.perkiraanBerjalan,
+    required this.pesananTerdekat,
+  });
+}
+
+/// Angka ringkasan untuk halaman beranda.
+RingkasanDashboard ringkasanDashboard(
+  List<Pesanan> daftar,
+  DateTime sekarang, {
+  int batasTerdekat = 5,
+}) {
+  final jumlahPerStatus = {
+    for (final status in StatusPesanan.values) status: 0,
+  };
+  var totalPorsi = 0;
+  var pendapatanSelesai = 0;
+  var perkiraanBerjalan = 0;
+  for (final pesanan in daftar) {
+    jumlahPerStatus[pesanan.status] = jumlahPerStatus[pesanan.status]! + 1;
+    totalPorsi += pesanan.jumlahPorsi;
+    final total = hitungBiaya(
+      jumlahPorsi: pesanan.jumlahPorsi,
+      hargaPerPorsi: pesanan.hargaPerPorsi,
+      jarakKm: pesanan.jarakKm,
+    ).total;
+    if (pesanan.status == StatusPesanan.selesai) {
+      pendapatanSelesai += total;
+    } else {
+      perkiraanBerjalan += total;
+    }
+  }
+
+  final hariIni = hanyaTanggal(sekarang);
+  final terdekat = urutkanPesanan(
+    daftar
+        .where((p) =>
+            p.status != StatusPesanan.selesai &&
+            !p.tanggalAcara.isBefore(hariIni))
+        .toList(),
+    sekarang,
+  );
+
+  return RingkasanDashboard(
+    jumlahPerStatus: jumlahPerStatus,
+    totalPesanan: daftar.length,
+    totalPorsi: totalPorsi,
+    pendapatanSelesai: pendapatanSelesai,
+    perkiraanBerjalan: perkiraanBerjalan,
+    pesananTerdekat: terdekat.take(batasTerdekat).toList(),
+  );
+}
+
 /// Dipakai kalender untuk menandai tanggal yang ada pesanannya.
 Map<DateTime, List<Pesanan>> kelompokkanPerTanggal(List<Pesanan> daftar) {
   final hasil = <DateTime, List<Pesanan>>{};

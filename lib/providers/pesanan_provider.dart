@@ -37,6 +37,9 @@ class PesananProvider extends ChangeNotifier {
 
   RekapPorsi rekap(DateTime tanggal) => rekapPorsi(_semua, tanggal);
 
+  /// Angka ringkasan untuk halaman beranda.
+  RingkasanDashboard get ringkasan => ringkasanDashboard(_semua, _jam());
+
   Pesanan? cari(int id) {
     for (final pesanan in _semua) {
       if (pesanan.id == id) return pesanan;

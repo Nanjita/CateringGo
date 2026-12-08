@@ -464,4 +464,181 @@ void main() {
     });
   });
 
+  group('ringkasanDashboard', () {
+    final sekarang = DateTime(2026, 12, 10, 15);
+
+    test('tanpa pesanan semua angka 0 dan 5 status tetap ada', () {
+      final ringkasan = ringkasanDashboard([], sekarang);
+
+      expect(ringkasan.totalPesanan, 0);
+      expect(ringkasan.totalPorsi, 0);
+      expect(ringkasan.pendapatanSelesai, 0);
+      expect(ringkasan.perkiraanBerjalan, 0);
+      expect(ringkasan.pesananTerdekat, isEmpty);
+      expect(ringkasan.jumlahPerStatus.keys, StatusPesanan.values);
+      expect(ringkasan.jumlahPerStatus.values, everyElement(0));
+    });
+
+    test('menghitung jumlah pesanan per status, status kosong tetap 0', () {
+      final daftar = [
+        buatPesanan(id: 1, tanggalAcara: DateTime(2026, 12, 12)),
+        buatPesanan(id: 2, tanggalAcara: DateTime(2026, 12, 13)),
+        buatPesanan(
+          id: 3,
+          tanggalAcara: DateTime(2026, 12, 14),
+          status: StatusPesanan.dimasak,
+        ),
+        buatPesanan(
+          id: 4,
+          tanggalAcara: DateTime(2026, 12, 1),
+          status: StatusPesanan.selesai,
+        ),
+        buatPesanan(
+          id: 5,
+          tanggalAcara: DateTime(2026, 12, 2),
+          status: StatusPesanan.selesai,
+        ),
+        buatPesanan(
+          id: 6,
+          tanggalAcara: DateTime(2026, 12, 3),
+          status: StatusPesanan.selesai,
+        ),
+      ];
+
+      final ringkasan = ringkasanDashboard(daftar, sekarang);
+
+      expect(ringkasan.jumlahPerStatus, {
+        StatusPesanan.baru: 2,
+        StatusPesanan.dikonfirmasi: 0,
+        StatusPesanan.dimasak: 1,
+        StatusPesanan.dikirim: 0,
+        StatusPesanan.selesai: 3,
+      });
+    });
+
+    test('total pesanan dan total porsi mencakup semua status', () {
+      final daftar = [
+        buatPesanan(id: 1, tanggalAcara: DateTime(2026, 12, 12), jumlahPorsi: 50),
+        buatPesanan(
+          id: 2,
+          tanggalAcara: DateTime(2026, 12, 13),
+          jumlahPorsi: 100,
+          status: StatusPesanan.dikirim,
+        ),
+        buatPesanan(
+          id: 3,
+          tanggalAcara: DateTime(2026, 12, 1),
+          jumlahPorsi: 30,
+          status: StatusPesanan.selesai,
+        ),
+      ];
+
+      final ringkasan = ringkasanDashboard(daftar, sekarang);
+
+      expect(ringkasan.totalPesanan, 3);
+      expect(ringkasan.totalPorsi, 180);
+    });
+
+    test('pendapatan Selesai memakai total biaya termasuk diskon dan ongkir',
+        () {
+      // 100 porsi x 25.000, jarak 8 km: 2.500.000 - 125.000 + 9.000.
+      final daftar = [
+        buatPesanan(
+          id: 1,
+          tanggalAcara: DateTime(2026, 12, 1),
+          jumlahPorsi: 100,
+          jarakKm: 8,
+          status: StatusPesanan.selesai,
+        ),
+      ];
+
+      final ringkasan = ringkasanDashboard(daftar, sekarang);
+
+      expect(ringkasan.pendapatanSelesai, 2384000);
+    });
+
+    test('perkiraan hanya dari pesanan belum Selesai, tidak dihitung ganda',
+        () {
+      final daftar = [
+        // 2.384.000
+        buatPesanan(
+          id: 1,
+          tanggalAcara: DateTime(2026, 12, 1),
+          jumlahPorsi: 100,
+          jarakKm: 8,
+          status: StatusPesanan.selesai,
+        ),
+        // 50 porsi, 8 km: 1.259.000
+        buatPesanan(
+          id: 2,
+          tanggalAcara: DateTime(2026, 12, 12),
+          jumlahPorsi: 50,
+          jarakKm: 8,
+        ),
+        // 20 porsi, 0 km: 500.000
+        buatPesanan(
+          id: 3,
+          tanggalAcara: DateTime(2026, 12, 13),
+          status: StatusPesanan.dikirim,
+        ),
+      ];
+
+      final ringkasan = ringkasanDashboard(daftar, sekarang);
+
+      expect(ringkasan.pendapatanSelesai, 2384000);
+      expect(ringkasan.perkiraanBerjalan, 1759000);
+      expect(
+        ringkasan.pendapatanSelesai + ringkasan.perkiraanBerjalan,
+        4143000,
+      );
+    });
+
+    test('terdekat memuat acara hari ini dan mendatang yang belum Selesai',
+        () {
+      final daftar = [
+        // Hari ini, jam acara sebelum jam sekarang: tetap ikut.
+        buatPesanan(id: 1, tanggalAcara: DateTime(2026, 12, 10, 8)),
+        buatPesanan(id: 2, tanggalAcara: DateTime(2026, 12, 9)),
+        buatPesanan(
+          id: 3,
+          tanggalAcara: DateTime(2026, 12, 11),
+          status: StatusPesanan.selesai,
+        ),
+        buatPesanan(
+          id: 4,
+          tanggalAcara: DateTime(2026, 12, 11),
+          status: StatusPesanan.dimasak,
+        ),
+      ];
+
+      final ringkasan = ringkasanDashboard(daftar, sekarang);
+
+      expect(ringkasan.pesananTerdekat.map((p) => p.id), [1, 4]);
+    });
+
+    test('terdekat urut dari tanggal terdekat, tanggal sama urut id', () {
+      final daftar = [
+        buatPesanan(id: 7, tanggalAcara: DateTime(2026, 12, 20)),
+        buatPesanan(id: 9, tanggalAcara: DateTime(2026, 12, 11)),
+        buatPesanan(id: 3, tanggalAcara: DateTime(2026, 12, 11)),
+        buatPesanan(id: 1, tanggalAcara: DateTime(2026, 12, 12)),
+      ];
+
+      final ringkasan = ringkasanDashboard(daftar, sekarang);
+
+      expect(ringkasan.pesananTerdekat.map((p) => p.id), [3, 9, 1, 7]);
+    });
+
+    test('terdekat dibatasi 5 pesanan, sisanya tetap terhitung di total', () {
+      final daftar = [
+        for (var i = 1; i <= 7; i++)
+          buatPesanan(id: i, tanggalAcara: DateTime(2026, 12, 10 + i)),
+      ];
+
+      final ringkasan = ringkasanDashboard(daftar, sekarang);
+
+      expect(ringkasan.pesananTerdekat.map((p) => p.id), [1, 2, 3, 4, 5]);
+      expect(ringkasan.totalPesanan, 7);
+    });
+  });
 }

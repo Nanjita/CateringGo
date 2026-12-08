@@ -253,6 +253,43 @@ void main() {
       expect(nanti.indeksAcaraLewat, 1);
     });
 
+    test('ringkasan beranda memakai jam provider', () async {
+      expect(provider.ringkasan.totalPesanan, 3);
+      expect(provider.ringkasan.totalPorsi, 170);
+      expect(provider.ringkasan.jumlahPerStatus[StatusPesanan.baru], 3);
+      expect(
+        provider.ringkasan.pesananTerdekat.map((p) => p.tanggalAcara.day),
+        [12, 12, 20],
+      );
+
+      // Tanggal 14: dua pesanan tanggal 12 sudah lewat, tidak jadi terdekat.
+      final nanti = PesananProvider(db, jam: () => DateTime(2026, 12, 14));
+      await nanti.muat();
+      expect(
+        nanti.ringkasan.pesananTerdekat.map((p) => p.tanggalAcara.day),
+        [20],
+      );
+      expect(nanti.ringkasan.totalPesanan, 3);
+    });
+
+    test('ringkasan beranda ikut berubah setelah ubah status dan hapus',
+        () async {
+      final id = provider.daftar.first.id!;
+
+      await provider.ubahStatus(id, StatusPesanan.selesai);
+
+      expect(provider.ringkasan.jumlahPerStatus[StatusPesanan.selesai], 1);
+      expect(provider.ringkasan.jumlahPerStatus[StatusPesanan.baru], 2);
+      expect(provider.ringkasan.pesananTerdekat, hasLength(2));
+      expect(provider.ringkasan.pendapatanSelesai, greaterThan(0));
+
+      await provider.hapus(id);
+
+      expect(provider.ringkasan.totalPesanan, 2);
+      expect(provider.ringkasan.jumlahPerStatus[StatusPesanan.selesai], 0);
+      expect(provider.ringkasan.pendapatanSelesai, 0);
+    });
+
     test('rekap porsi per menu pada tanggal terpilih', () {
       final rekap = provider.rekap(DateTime(2026, 12, 12));
 

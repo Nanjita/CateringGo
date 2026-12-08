@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'screens/beranda_screen.dart';
 import 'screens/daftar_menu_screen.dart';
 import 'screens/daftar_pesanan_screen.dart';
 import 'screens/detail_pesanan_screen.dart';
@@ -16,11 +17,17 @@ int? _id(GoRouterState state) => int.tryParse(state.pathParameters['id'] ?? '');
 /// Halaman form dan detail dibuka di atas navigasi bawah (layar penuh).
 final GoRouter router = GoRouter(
   navigatorKey: _kunciUtama,
-  initialLocation: '/pesanan',
+  initialLocation: '/beranda',
   routes: [
     StatefulShellRoute.indexedStack(
       builder: (context, state, shell) => _KerangkaUtama(shell: shell),
       branches: [
+        StatefulShellBranch(routes: [
+          GoRoute(
+            path: '/beranda',
+            builder: (context, state) => const BerandaScreen(),
+          ),
+        ]),
         StatefulShellBranch(routes: [
           GoRoute(
             path: '/pesanan',
@@ -100,6 +107,11 @@ class _KerangkaUtama extends StatelessWidget {
           initialLocation: index == shell.currentIndex,
         ),
         destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.dashboard_outlined),
+            selectedIcon: Icon(Icons.dashboard),
+            label: 'Beranda',
+          ),
           NavigationDestination(
             icon: Icon(Icons.receipt_long_outlined),
             selectedIcon: Icon(Icons.receipt_long),
